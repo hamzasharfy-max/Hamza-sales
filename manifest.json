@@ -1,0 +1,11 @@
+{
+  "name": "hamza sales",
+  "short_name": "hamza sales",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#1e3a8a",
+  "dir": "rtl",
+  "lang": "ar"
+}
