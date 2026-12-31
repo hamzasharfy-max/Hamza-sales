@@ -10,10 +10,10 @@
   "lang": "ar",
   "icons": [
     {
-      "src": "./icon-512.png",
+      "src": "./1798720628553.jpg",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/jpeg",
+      "purpose": "any"
     }
   ]
 }
