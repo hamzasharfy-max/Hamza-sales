@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#1F3864">
+  <title>نظام إدارة المخزون والمبيعات</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { font-family: 'Cairo', sans-serif; }
+    body { background-color: #f3f5f9; }
+    .navy-bg { background-color: #1F3864; }
+    .navy-text { color: #1F3864; }
+    .accent-bg { background-color: #2F5597; }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    .status-delivered { background-color: #E2EFDA; color: #274E13; border: 1px solid #b6d7a8; }
+    .status-pending { background-color: #FFF2CC; color: #7F6000; border: 1px solid #ffe599; }
+    .status-shipping { background-color: #DDEBF7; color: #1F4E78; border: 1px solid #9fc5e8; }
+    .status-credit { background-color: #E4DFEC; color: #3F3151; border: 1px solid #b4a7d6; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+<div class="min-h-screen flex flex-col md:flex-row">
+  <!-- Desktop Sidebar -->
+  <aside class="hidden md:flex md:flex-col md:w-64 navy-bg text-white fixed inset-y-0 right-0 z-30 shadow-xl">
+    <div class="p-5 border-b border-white/10">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-boxes-stacked"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-base leading-tight">إدارة المخزون والمبيعات</h1>
+          <p class="text-xs text-blue-200 mt-0.5">لوحة التحكم المتكاملة</p>
+        </div>
+      </div>
+    </div>
+    <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto" id="desktop-nav">
+      <!-- Populated by JS -->
+    </nav>
+    <div class="p-4 border-t border-white/10 space-y-2">
+      <button onclick="exportCSV()" class="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition">
+        <i class="fa-solid fa-file-csv"></i> تصدير المبيعات (CSV)
+      </button>
+      <button onclick="resetDemoData()" class="w-full py-2 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-blue-100 text-xs font-medium flex items-center justify-center gap-2 transition">
+        <i class="fa-solid fa-rotate-right"></i> إعادة البيانات التجريبية
+      </button>
+    </div>
+  </aside>
+
+  <!-- Mobile Header -->
+  <header class="md:hidden navy-bg text-white sticky top-0 z-30 shadow-md px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center">
+        <i class="fa-solid fa-boxes-stacked text-sm"></i>
+      </div>
+      <h1 class="font-bold text-sm" id="mobile-header-title">المخزون</h1>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="exportCSV()" class="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-xs" title="تصدير CSV">
+        <i class="fa-solid fa-download"></i>
+      </button>
+      <button onclick="resetDemoData()" class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center text-xs" title="إعادة ضبط">
+        <i class="fa-solid fa-rotate-right"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 md:mr-64 p-4 md:p-6 pb-24 md:pb-8 max-w-full overflow-x-hidden">
+    <div id="app-content" class="max-w-7xl mx-auto"></div>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 flex justify-around items-center py-1.5 px-1 shadow-lg" id="mobile-nav">
+    <!-- Populated by JS -->
+  </nav>
+</div>
+
+<!-- Modal Container -->
+<div id="modal-overlay" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+  <div id="modal-box" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5">
+    <!-- Dynamic Modal Content -->
+  </div>
+</div>
+
+<!-- Toast Notification -->
+<div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-[60] hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2">
+  <i class="fa-solid fa-circle-check text-emerald-400"></i>
+  <span id="toast-msg"></span>
+</div>
+
+<script>
+// ================= DEFAULT DATA =================
+const DEFAULT_DATA = {
+  suppliers: [
+    { id: 'sup1', name: 'معمل المحبة', paid: 0 },
+    { id: 'sup2', name: 'مورد الإلكترونيات - دمشق', paid: 0 },
+    { id: 'sup3', name: 'شركة النخبة للتقنية', paid: 0 }
+  ],
+  marketers: [
+    { id: 'mkt1', name: 'سعاد', notes: '' },
+    { id: 'mkt2', name: 'أم يوسف', notes: '' }
+  ],
+  inventory: [
+    { id: 'i1', code: 'ITM-001', name: 'شوكولا سائلة - عبوة 400غ', cost: 1.80, price: 2.50, initialQty: 120, supplier: 'معمل المحبة' },
+    { id: 'i2', code: 'ITM-002', name: 'شوكولا سائلة - سطل 5كغ', cost: 20.00, price: 27.00, initialQty: 30, supplier: 'معمل المحبة' },
+    { id: 'i3', code: 'ITM-003', name: 'ساعة ذكية الترا', cost: 18.00, price: 28.00, initialQty: 25, supplier: 'مورد الإلكترونيات - دمشق' },
+    { id: 'i4', code: 'ITM-004', name: 'كاميرا مراقبة واي فاي', cost: 22.00, price: 35.00, initialQty: 15, supplier: 'مورد الإلكترونيات - دمشق' },
+    { id: 'i5', code: 'ITM-005', name: 'شاشة عرض 24 بوصة', cost: 85.00, price: 115.00, initialQty: 10, supplier: 'شركة النخبة للتقنية' }
+  ],
+  sales: [
+    { id: 's1', date: '2026-12-28', itemName: 'شوكولا سائلة - عبوة 400غ', qty: 10, status: 'تم التوصيل', notes: 'محل السعادة', marketer: 'سعاد', commission: 10 },
+    { id: 's2', date: '2026-12-29', itemName: 'ساعة ذكية الترا', qty: 2, status: 'قيد التوصيل', notes: 'طلب أونلاين - المزة', marketer: 'سعاد', commission: 10 },
+    { id: 's3', date: '2026-12-30', itemName: 'شوكولا سائلة - سطل 5كغ', qty: 3, status: 'جاري الشحن', notes: 'مخبز النور', marketer: 'أم يوسف', commission: 5 },
+    { id: 's4', date: '2026-12-31', itemName: 'شاشة عرض 24 بوصة', qty: 1, status: 'بيع آجل', notes: 'زبون جملة - العدوي', marketer: 'سعاد', commission: 10 }
+  ]
+};
+
+const STATUSES = ['تم التوصيل', 'قيد التوصيل', 'جاري الشحن', 'بيع آجل'];
+const MONTHS_AR = [
+  'يناير (كانون الثاني)', 'فبراير (شباط)', 'مارس (آذار)', 'أبريل (نيسان)',
+  'مايو (أيار)', 'يونيو (حزيران)', 'يوليو (تموز)', 'أغسطس (آب)',
+  'سبتمبر (أيلول)', 'أكتوبر (تشرين الأول)', 'نوفمبر (تشرين الثاني)', 'ديسمبر (كانون الأول)'
+];
+
+let state = loadData();
+let currentTab = 'inventory';
+let selectedYear = 2026;
+let activeChart = null;
+
+const TABS = [
+  { id: 'inventory', label: 'المخزون', short: 'المخزون', icon: 'fa-warehouse' },
+  { id: 'sales', label: 'المواد المباعة', short: 'المبيعات', icon: 'fa-cart-shopping' },
+  { id: 'marketers', label: 'عمولات المسوقات', short: 'العمولات', icon: 'fa-hand-holding-dollar' },
+  { id: 'suppliers', label: 'حسابات الموردين', short: 'الموردين', icon: 'fa-truck-field' },
+  { id: 'status', label: 'ملخص الحالة', short: 'الحالة', icon: 'fa-chart-pie' },
+  { id: 'monthly', label: 'التقرير الشهري', short: 'الشهري', icon: 'fa-calendar-days' }
+];
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem('inv_sales_app_v1');
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_DATA));
+}
+
+function saveData() {
+  localStorage.setItem('inv_sales_app_v1', JSON.stringify(state));
+}
+
+function resetDemoData() {
+  if (confirm('هل أنت متأكد من إعادة تعيين جميع البيانات إلى البيانات التجريبية؟')) {
+    state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    saveData();
+    render();
+    showToast('تمت إعادة تعيين البيانات التجريبية');
+  }
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  el.classList.remove('hidden');
+  setTimeout(() => el.classList.add('hidden'), 2600);
+}
+
+function fmt(num) {
+  return Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtInt(num) {
+  return Number(num || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+}
+
+function getStatusClass(status) {
+  if (status === 'تم التوصيل') return 'status-delivered';
+  if (status === 'قيد التوصيل') return 'status-pending';
+  if (status === 'جاري الشحن') return 'status-shipping';
+  if (status === 'بيع آجل') return 'status-credit';
+  return 'bg-slate-100 text-slate-700';
+}
+
+// ================= CORE CALCULATIONS =================
+function getSoldQty(itemName) {
+  return state.sales.filter(s => s.itemName === itemName).reduce((sum, s) => sum + Number(s.qty || 0), 0);
+}
+function getAvailableQty(item) {
+  return Number(item.initialQty || 0) - getSoldQty(item.name);
+}
+function findItem(itemName) {
+  return state.inventory.find(i => i.name === itemName);
+}
+function computeSale(s) {
+  const item = findItem(s.itemName);
+  const cost = item ? Number(item.cost || 0) : 0;
+  const price = item ? Number(item.price || 0) : 0;
+  const qty = Number(s.qty || 0);
+  const totalSales = qty * price;
+  const totalCost = qty * cost;
+  const profit = totalSales - totalCost;
+  return { cost, price, totalSales, totalCost, profit };
+}
+
+// ================= NAVIGATION =================
+function renderNav() {
+  const dNav = document.getElementById('desktop-nav');
+  dNav.innerHTML = TABS.map(t => `
+    <button onclick="switchTab('${t.id}')" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition ${currentTab === t.id ? 'bg-white text-[#1F3864] shadow-md' : 'text-blue-100 hover:bg-white/10'}">
+      <i class="fa-solid ${t.icon} w-5 text-center"></i>
+      <span>${t.label}</span>
+    </button>
+  `).join('');
+
+  const mNav = document.getElementById('mobile-nav');
+  mNav.innerHTML = TABS.map(t => `
+    <button onclick="switchTab('${t.id}')" class="flex flex-col items-center justify-center flex-1 py-1 rounded-lg transition ${currentTab === t.id ? 'text-[#1F3864] font-bold' : 'text-slate-400'}">
+      <i class="fa-solid ${t.icon} text-base mb-0.5"></i>
+      <span class="text-[10px] leading-tight">${t.short}</span>
+    </button>
+  `).join('');
+
+  const activeTabObj = TABS.find(t => t.id === currentTab);
+  document.getElementById('mobile-header-title').textContent = activeTabObj ? activeTabObj.label : '';
+}
+
+function switchTab(id) {
+  currentTab = id;
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function render() {
+  if (activeChart) { activeChart.destroy(); activeChart = null; }
+  renderNav();
+  const container = document.getElementById('app-content');
+  if (currentTab === 'inventory') renderInventory(container);
+  else if (currentTab === 'sales') renderSales(container);
+  else if (currentTab === 'marketers') renderMarketers(container);
+  else if (currentTab === 'suppliers') renderSuppliers(container);
+  else if (currentTab === 'status') renderStatus(container);
+  else if (currentTab === 'monthly') renderMonthly(container);
+}
+
+// ================= KPI CARD HELPER =================
+function kpiCard(label, value, icon, colorClass = 'text-[#1F3864]', bgClass = 'bg-blue-50') {
+  return `
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between gap-3">
+      <div>
+        <p class="text-xs font-semibold text-slate-500 mb-1">${label}</p>
+        <p class="text-lg md:text-xl font-extrabold ${colorClass}">${value}</p>
+      </div>
+      <div class="w-10 h-10 rounded-xl ${bgClass} flex items-center justify-center ${colorClass} text-lg shrink-0">
+        <i class="fa-solid ${icon}"></i>
+      </div>
+    </div>
+  `;
+}
+
+// ================= TAB 1: INVENTORY =================
+function renderInventory(el) {
+  const totalItems = state.inventory.length;
+  let totalAvail = 0, totalCostVal = 0, totalSaleVal = 0;
+  state.inventory.forEach(item => {
+    const avail = getAvailableQty(item);
+    totalAvail += avail;
+    totalCostVal += avail * item.cost;
+    totalSaleVal += avail * item.price;
+  });
+
+  el.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+      <div>
+        <h2 class="text-xl font-extrabold navy-text">إدارة المخزون والموردين</h2>
+        <p class="text-xs text-slate-500">يتم خصم المبيعات تلقائياً من عمود الكمية المتوفرة</p>
+      </div>
+      <button onclick="openInventoryModal()" class="navy-bg hover:bg-blue-900 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition">
+        <i class="fa-solid fa-plus"></i> إضافة صنف جديد
+      </button>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      ${kpiCard('إجمالي الأصناف', fmtInt(totalItems), 'fa-box')}
+      ${kpiCard('إجمالي المتوفر', fmtInt(totalAvail), 'fa-layer-group', 'text-emerald-700', 'bg-emerald-50')}
+      ${kpiCard('قيمة المخزون (بالتكلفة)', '$' + fmt(totalCostVal), 'fa-coins', 'text-amber-700', 'bg-amber-50')}
+      ${kpiCard('قيمة المخزون (بالمبيع)', '$' + fmt(totalSaleVal), 'fa-sack-dollar', 'text-blue-700', 'bg-blue-50')}
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="navy-bg text-white text-xs">
+            <tr>
+              <th class="py-3 px-3">الرمز</th>
+              <th class="py-3 px-3">اسم الصنف</th>
+              <th class="py-3 px-3 text-center">سعر التكلفة</th>
+              <th class="py-3 px-3 text-center">سعر المبيع</th>
+              <th class="py-3 px-3 text-center">الافتتاحي</th>
+              <th class="py-3 px-3 text-center">المتوفر (تلقائي)</th>
+              <th class="py-3 px-3">المورد</th>
+              <th class="py-3 px-3 text-center">قيمة التكلفة</th>
+              <th class="py-3 px-3 text-center">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${state.inventory.map(item => {
+              const avail = getAvailableQty(item);
+              const isLow = avail <= 5;
+              return `
+                <tr class="hover:bg-slate-50 transition">
+                  <td class="py-3 px-3 font-mono text-xs text-slate-500">${item.code}</td>
+                  <td class="py-3 px-3 font-bold text-slate-800 whitespace-nowrap">${item.name}</td>
+                  <td class="py-3 px-3 text-center">$${fmt(item.cost)}</td>
+                  <td class="py-3 px-3 text-center font-semibold text-emerald-700">$${fmt(item.price)}</td>
+                  <td class="py-3 px-3 text-center text-slate-600">${fmtInt(item.initialQty)}</td>
+                  <td class="py-3 px-3 text-center">
+                    <span class="inline-block px-2.5 py-1 rounded-lg font-bold text-xs ${isLow ? 'bg-red-100 text-red-700 border border-red-200' : 'bg-blue-50 text-blue-800'}">
+                      ${fmtInt(avail)} ${isLow ? '⚠️' : ''}
+                    </span>
+                  </td>
+                  <td class="py-3 px-3 text-xs text-slate-600 whitespace-nowrap">${item.supplier || '-'}</td>
+                  <td class="py-3 px-3 text-center font-semibold">$${fmt(avail * item.cost)}</td>
+                  <td class="py-3 px-3 text-center whitespace-nowrap">
+                    <button onclick="openInventoryModal('${item.id}')" class="text-blue-600 hover:bg-blue-50 p-1.5 rounded-lg" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+                    <button onclick="deleteInventory('${item.id}')" class="text-red-500 hover:bg-red-50 p-1.5 rounded-lg" title="حذف"><i class="fa-solid fa-trash"></i></button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function openInventoryModal(id = null) {
+  const item = id ? state.inventory.find(i => i.id === id) : { code: 'ITM-00' + (state.inventory.length + 1), name: '', cost: '', price: '', initialQty: '', supplier: state.suppliers[0]?.name || '' };
+  const supOptions = state.suppliers.map(s => `<option value="${s.name}" ${item.supplier === s.name ? 'selected' : ''}>${s.name}</option>`).join('');
+  showModal(`
+    <h3 class="text-lg font-extrabold navy-text mb-4">${id ? 'تعديل صنف' : 'إضافة صنف جديد'}</h3>
+    <form onsubmit="saveInventory(event, '${id || ''}')" class="space-y-3">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">رمز الصنف</label>
+          <input name="code" value="${item.code}" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">الرصيد الافتتاحي</label>
+          <input type="number" name="initialQty" value="${item.initialQty}" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">اسم الصنف</label>
+        <input name="name" value="${item.name}" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">سعر التكلفة ($)</label>
+          <input type="number" step="0.01" name="cost" value="${item.cost}" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">سعر المبيع ($)</label>
+          <input type="number" step="0.01" name="price" value="${item.price}" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">المورد</label>
+        <select name="supplier" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+          <option value="">-- بدون مورد --</option>
+          ${supOptions}
+        </select>
+      </div>
+      <div class="flex gap-2 pt-3">
+        <button type="submit" class="flex-1 navy-bg text-white py-2.5 rounded-xl text-sm font-bold hover:bg-blue-900">حفظ</button>
+        <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">إلغاء</button>
+      </div>
+    </form>
+  `);
+}
+
+function saveInventory(e, id) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const obj = {
+    id: id || 'i' + Date.now(),
+    code: fd.get('code').trim(),
+    name: fd.get('name').trim(),
+    cost: Number(fd.get('cost')),
+    price: Number(fd.get('price')),
+    initialQty: Number(fd.get('initialQty')),
+    supplier: fd.get('supplier')
+  };
+  if (id) {
+    const idx = state.inventory.findIndex(i => i.id === id);
+    if (idx !== -1) state.inventory[idx] = obj;
+  } else {
+    state.inventory.push(obj);
+  }
+  saveData(); closeModal(); render(); showToast('تم حفظ الصنف بنجاح');
+}
+
+function deleteInventory(id) {
+  if (confirm('هل تريد حذف هذا الصنف من المخزون؟')) {
+    state.inventory = state.inventory.filter(i => i.id !== id);
+    saveData(); render(); showToast('تم حذف الصنف');
+  }
+}
+
+// ================= TAB 2: SALES =================
+function renderSales(el) {
+  let totalQty = 0, totalSales = 0, totalCost = 0, totalProfit = 0, totalEarnedComm = 0;
+  state.sales.forEach(s => {
+    const c = computeSale(s);
+    totalQty += Number(s.qty || 0);
+    totalSales += c.totalSales;
+    totalCost += c.totalCost;
+    totalProfit += c.profit;
+    if (s.status === 'تم التوصيل') totalEarnedComm += Number(s.commission || 0);
+  });
+
+  el.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+      <div>
+        <h2 class="text-xl font-extrabold navy-text">سجل المواد المباعة</h2>
+        <p class="text-xs text-slate-500">تغيير حالة الطلب إلى (تم التوصيل) يحتسب عمولة المسوقة فوراً</p>
+      </div>
+      <button onclick="openSaleModal()" class="navy-bg hover:bg-blue-900 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition">
+        <i class="fa-solid fa-plus"></i> تسجيل طلب جديد
+      </button>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
+      ${kpiCard('القطع المباعة', fmtInt(totalQty), 'fa-bag-shopping')}
+      ${kpiCard('إجمالي المبيعات', '$' + fmt(totalSales), 'fa-dollar-sign', 'text-blue-700', 'bg-blue-50')}
+      ${kpiCard('إجمالي التكلفة', '$' + fmt(totalCost), 'fa-wallet', 'text-slate-700', 'bg-slate-100')}
+      ${kpiCard('العمولات المستحقة', '$' + fmt(totalEarnedComm), 'fa-hand-holding-dollar', 'text-amber-700', 'bg-amber-50')}
+      ${kpiCard('صافي الربح', '$' + fmt(totalProfit - totalEarnedComm), 'fa-chart-line', 'text-emerald-700', 'bg-emerald-50')}
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="navy-bg text-white text-xs">
+            <tr>
+              <th class="py-3 px-3">التاريخ</th>
+              <th class="py-3 px-3">اسم الصنف</th>
+              <th class="py-3 px-3 text-center">الكمية</th>
+              <th class="py-3 px-3 text-center">إجمالي المبيع</th>
+              <th class="py-3 px-3 text-center">الربح</th>
+              <th class="py-3 px-3 text-center">حالة الطلب</th>
+              <th class="py-3 px-3">المسوقة</th>
+              <th class="py-3 px-3 text-center">العمولة</th>
+              <th class="py-3 px-3">ملاحظات</th>
+              <th class="py-3 px-3 text-center">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${state.sales.slice().reverse().map(s => {
+              const c = computeSale(s);
+              return `
+                <tr class="hover:bg-slate-50 transition">
+                  <td class="py-3 px-3 text-xs font-mono text-slate-600 whitespace-nowrap">${s.date}</td>
+                  <td class="py-3 px-3 font-bold text-slate-800 whitespace-nowrap">${s.itemName}</td>
+                  <td class="py-3 px-3 text-center font-bold">${fmtInt(s.qty)}</td>
+                  <td class="py-3 px-3 text-center font-semibold text-blue-700">$${fmt(c.totalSales)}</td>
+                  <td class="py-3 px-3 text-center font-semibold text-emerald-700">$${fmt(c.profit)}</td>
+                  <td class="py-3 px-3 text-center">
+                    <select onchange="quickUpdateStatus('${s.id}', this.value)" class="text-xs font-bold rounded-lg px-2 py-1 outline-none cursor-pointer ${getStatusClass(s.status)}">
+                      ${STATUSES.map(st => `<option value="${st}" ${s.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                    </select>
+                  </td>
+                  <td class="py-3 px-3 text-xs font-semibold text-slate-700 whitespace-nowrap">${s.marketer || '-'}</td>
+                  <td class="py-3 px-3 text-center text-xs font-bold ${s.status === 'تم التوصيل' ? 'text-emerald-700' : 'text-slate-400'}">$${fmt(s.commission)}</td>
+                  <td class="py-3 px-3 text-xs text-slate-500 max-w-[160px] truncate">${s.notes || '-'}</td>
+                  <td class="py-3 px-3 text-center whitespace-nowrap">
+                    <button onclick="openSaleModal('${s.id}')" class="text-blue-600 hover:bg-blue-50 p-1.5 rounded-lg"><i class="fa-solid fa-pen"></i></button>
+                    <button onclick="deleteSale('${s.id}')" class="text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash"></i></button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function quickUpdateStatus(saleId, newStatus) {
+  const s = state.sales.find(x => x.id === saleId);
+  if (s) {
+    s.status = newStatus;
+    saveData();
+    render();
+    showToast(`تم تغيير الحالة إلى: ${newStatus}`);
+  }
+}
+
+function openSaleModal(id = null) {
+  const today = new Date().toISOString().split('T')[0];
+  const s = id ? state.sales.find(x => x.id === id) : { date: today, itemName: state.inventory[0]?.name || '', qty: 1, status: 'تم التوصيل', notes: '', marketer: '', commission: 0 };
+  const itemOptions = state.inventory.map(i => `<option value="${i.name}" ${s.itemName === i.name ? 'selected' : ''}>${i.name} (متوفر: ${getAvailableQty(i)} | $${i.price})</option>`).join('');
+  const mktOptions = state.marketers.map(m => `<option value="${m.name}" ${s.marketer === m.name ? 'selected' : ''}>${m.name}</option>`).join('');
+
+  showModal(`
+    <h3 class="text-lg font-extrabold navy-text mb-4">${id ? 'تعديل طلب' : 'تسجيل طلب جديد'}</h3>
+    <form onsubmit="saveSale(event, '${id || ''}')" class="space-y-3">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">التاريخ</label>
+          <input type="date" name="date" value="${s.date}" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">حالة الطلب</label>
+          <select name="status" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm outline-none">
+            ${STATUSES.map(st => `<option value="${st}" ${s.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">اسم الصنف</label>
+        <select name="itemName" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm outline-none">
+          ${itemOptions}
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">الكمية المباعة</label>
+          <input type="number" min="1" name="qty" value="${s.qty}" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">نسبة المسوقة ($)</label>
+          <input type="number" step="0.01" min="0" name="commission" value="${s.commission}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm outline-none">
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">اسم المسوقة</label>
+        <select name="marketer" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm outline-none">
+          <option value="">-- بدون مسوقة --</option>
+          ${mktOptions}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">ملاحظات</label>
+        <input name="notes" value="${s.notes || ''}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm outline-none">
+      </div>
+      <div class="flex gap-2 pt-3">
+        <button type="submit" class="flex-1 navy-bg text-white py-2.5 rounded-xl text-sm font-bold hover:bg-blue-900">حفظ الطلب</button>
+        <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">إلغاء</button>
+      </div>
+    </form>
+  `);
+}
+
+function saveSale(e, id) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const obj = {
+    id: id || 's' + Date.now(),
+    date: fd.get('date'),
+    itemName: fd.get('itemName'),
+    qty: Number(fd.get('qty')),
+    status: fd.get('status'),
+    marketer: fd.get('marketer'),
+    commission: Number(fd.get('commission') || 0),
+    notes: fd.get('notes').trim()
+  };
+  if (id) {
+    const idx = state.sales.findIndex(x => x.id === id);
+    if (idx !== -1) state.sales[idx] = obj;
+  } else {
+    state.sales.push(obj);
+  }
+  saveData(); closeModal(); render(); showToast('تم حفظ الطلب وتحديث المخزون والعمولات');
+}
+
+function deleteSale(id) {
+  if (confirm('هل تريد حذف هذا الطلب؟')) {
+    state.sales = state.sales.filter(x => x.id !== id);
+    saveData(); render(); showToast('تم حذف الطلب');
+  }
+}
+
+// ================= TAB 3: MARKETERS =================
+function renderMarketers(el) {
+  let grandEarned = 0, grandPending = 0;
+  const rows = state.marketers.map(m => {
+    let delCount = 0, delSales = 0, earned = 0, pending = 0;
+    state.sales.filter(s => s.marketer === m.name).forEach(s => {
+      const c = computeSale(s);
+      if (s.status === 'تم التوصيل') {
+        delCount++;
+        delSales += c.totalSales;
+        earned += Number(s.commission || 0);
+      } else if (s.status === 'قيد التوصيل' || s.status === 'جاري الشحن') {
+        pending += Number(s.commission || 0);
+      }
+    });
+    grandEarned += earned;
+    grandPending += pending;
+    return { ...m, delCount, delSales, earned, pending };
+  });
+
+  el.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+      <div>
+        <h2 class="text-xl font-extrabold navy-text">ملخص عمولات المسوقات</h2>
+        <p class="text-xs text-slate-500">العمولة المستحقة تُحسب فقط للطلبات التي حالتها (تم التوصيل)</p>
+      </div>
+      <button onclick="openMarketerModal()" class="navy-bg hover:bg-blue-900 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition">
+        <i class="fa-solid fa-user-plus"></i> إضافة مسوقة
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+      ${kpiCard('إجمالي العمولات المستحقة (تم التوصيل)', '$' + fmt(grandEarned), 'fa-circle-check', 'text-emerald-700', 'bg-emerald-50')}
+      ${kpiCard('إجمالي العمولات المعلّقة (قيد التوصيل/الشحن)', '$' + fmt(grandPending), 'fa-clock', 'text-amber-700', 'bg-amber-50')}
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="navy-bg text-white text-xs">
+            <tr>
+              <th class="py-3 px-4">اسم المسوقة</th>
+              <th class="py-3 px-4 text-center">الطلبات (تم التوصيل)</th>
+              <th class="py-3 px-4 text-center">مبيعاتها (تم التوصيل)</th>
+              <th class="py-3 px-4 text-center">العمولة المستحقة ($)</th>
+              <th class="py-3 px-4 text-center">عمولات معلّقة ($)</th>
+              <th class="py-3 px-4 text-center">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${rows.map(r => `
+              <tr class="hover:bg-slate-50">
+                <td class="py-3 px-4 font-bold text-slate-800">${r.name}</td>
+                <td class="py-3 px-4 text-center font-semibold">${fmtInt(r.delCount)}</td>
+                <td class="py-3 px-4 text-center">$${fmt(r.delSales)}</td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-extrabold">$${fmt(r.earned)}</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 font-bold">$${fmt(r.pending)}</span></td>
+                <td class="py-3 px-4 text-center">
+                  <button onclick="deleteMarketer('${r.id}')" class="text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash"></i></button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function openMarketerModal() {
+  showModal(`
+    <h3 class="text-lg font-extrabold navy-text mb-4">إضافة مسوقة جديدة</h3>
+    <form onsubmit="saveMarketer(event)" class="space-y-3">
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">اسم المسوقة</label>
+        <input name="name" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm outline-none">
+      </div>
+      <div class="flex gap-2 pt-3">
+        <button type="submit" class="flex-1 navy-bg text-white py-2.5 rounded-xl text-sm font-bold">حفظ</button>
+        <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-600">إلغاء</button>
+      </div>
+    </form>
+  `);
+}
+
+function saveMarketer(e) {
+  e.preventDefault();
+  const name = new FormData(e.target).get('name').trim();
+  if (!name) return;
+  state.marketers.push({ id: 'mkt' + Date.now(), name, notes: '' });
+  saveData(); closeModal(); render(); showToast('تمت إضافة المسوقة');
+}
+
+function deleteMarketer(id) {
+  if (confirm('حذف المسوقة من القائمة؟')) {
+    state.marketers = state.marketers.filter(m => m.id !== id);
+    saveData(); render();
+  }
+}
+
+// ================= TAB 4: SUPPLIERS =================
+function renderSuppliers(el) {
+  const rows = state.suppliers.map(sup => {
+    const items = state.inventory.filter(i => i.supplier === sup.name);
+    const totalGoodsCost = items.reduce((sum, i) => sum + getAvailableQty(i) * Number(i.cost || 0), 0);
+    const balance = totalGoodsCost - Number(sup.paid || 0);
+    return { ...sup, itemCount: items.length, totalGoodsCost, balance };
+  });
+
+  el.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+      <div>
+        <h2 class="text-xl font-extrabold navy-text">كشف حساب الموردين</h2>
+        <p class="text-xs text-slate-500">يُحسب إجمالي البضاعة تلقائياً من صفحة المخزون</p>
+      </div>
+      <button onclick="openSupplierModal()" class="navy-bg hover:bg-blue-900 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition">
+        <i class="fa-solid fa-plus"></i> إضافة مورد
+      </button>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="navy-bg text-white text-xs">
+            <tr>
+              <th class="py-3 px-4">اسم المورد</th>
+              <th class="py-3 px-4 text-center">عدد الأصناف</th>
+              <th class="py-3 px-4 text-center">إجمالي البضاعة بالتكلفة ($)</th>
+              <th class="py-3 px-4 text-center">المدفوع للمورد ($)</th>
+              <th class="py-3 px-4 text-center">الرصيد المتبقي ($)</th>
+              <th class="py-3 px-4 text-center">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${rows.map(r => `
+              <tr class="hover:bg-slate-50">
+                <td class="py-3 px-4 font-bold text-slate-800">${r.name}</td>
+                <td class="py-3 px-4 text-center">${fmtInt(r.itemCount)}</td>
+                <td class="py-3 px-4 text-center font-semibold">$${fmt(r.totalGoodsCost)}</td>
+                <td class="py-3 px-4 text-center">
+                  <input type="number" step="0.01" value="${r.paid}" onchange="updateSupplierPaid('${r.id}', this.value)" class="w-24 text-center border border-slate-200 rounded-lg px-2 py-1 text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none">
+                </td>
+                <td class="py-3 px-4 text-center font-extrabold ${r.balance > 0 ? 'text-red-600' : 'text-emerald-700'}">$${fmt(r.balance)}</td>
+                <td class="py-3 px-4 text-center">
+                  <button onclick="deleteSupplier('${r.id}')" class="text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash"></i></button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function openSupplierModal() {
+  showModal(`
+    <h3 class="text-lg font-extrabold navy-text mb-4">إضافة مورد جديد</h3>
+    <form onsubmit="saveSupplier(event)" class="space-y-3">
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">اسم المورد</label>
+        <input name="name" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm outline-none">
+      </div>
+      <div class="flex gap-2 pt-3">
+        <button type="submit" class="flex-1 navy-bg text-white py-2.5 rounded-xl text-sm font-bold">حفظ</button>
+        <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-600">إلغاء</button>
+      </div>
+    </form>
+  `);
+}
+
+function saveSupplier(e) {
+  e.preventDefault();
+  const name = new FormData(e.target).get('name').trim();
+  if (!name) return;
+  state.suppliers.push({ id: 'sup' + Date.now(), name, paid: 0 });
+  saveData(); closeModal(); render(); showToast('تمت إضافة المورد');
+}
+
+function updateSupplierPaid(id, val) {
+  const s = state.suppliers.find(x => x.id === id);
+  if (s) { s.paid = Number(val || 0); saveData(); render(); showToast('تم تحديث المدفوع للمورد'); }
+}
+
+function deleteSupplier(id) {
+  if (confirm('حذف المورد من القائمة؟')) {
+    state.suppliers = state.suppliers.filter(s => s.id !== id);
+    saveData(); render();
+  }
+}
+
+// ================= TAB 5: STATUS SUMMARY =================
+function renderStatus(el) {
+  const summary = STATUSES.map(st => {
+    const orders = state.sales.filter(s => s.status === st);
+    const salesSum = orders.reduce((acc, s) => acc + computeSale(s).totalSales, 0);
+    const profitSum = orders.reduce((acc, s) => acc + computeSale(s).profit, 0);
+    return { status: st, count: orders.length, salesSum, profitSum };
+  });
+
+  el.innerHTML = `
+    <div class="mb-5">
+      <h2 class="text-xl font-extrabold navy-text">ملخص حالات الطلبات والمبيعات</h2>
+      <p class="text-xs text-slate-500">توزيع الطلبات والأرباح حسب حالة التوصيل</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+        <table class="w-full text-sm text-right">
+          <thead class="navy-bg text-white text-xs">
+            <tr>
+              <th class="py-3 px-4">حالة الطلب</th>
+              <th class="py-3 px-4 text-center">عدد الطلبات</th>
+              <th class="py-3 px-4 text-center">إجمالي المبيعات</th>
+              <th class="py-3 px-4 text-center">إجمالي الربح</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${summary.map(r => `
+              <tr>
+                <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-lg text-xs font-bold ${getStatusClass(r.status)}">${r.status}</span></td>
+                <td class="py-3 px-4 text-center font-bold">${fmtInt(r.count)}</td>
+                <td class="py-3 px-4 text-center font-semibold text-blue-700">$${fmt(r.salesSum)}</td>
+                <td class="py-3 px-4 text-center font-semibold text-emerald-700">$${fmt(r.profitSum)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4">
+        <h3 class="text-sm font-bold navy-text mb-3">المبيعات والربح حسب الحالة</h3>
+        <div class="h-64"><canvas id="statusChart"></canvas></div>
+      </div>
+    </div>
+  `;
+
+  const ctx = document.getElementById('statusChart').getContext('2d');
+  activeChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: summary.map(r => r.status),
+      datasets: [
+        { label: 'المبيعات ($)', data: summary.map(r => r.salesSum), backgroundColor: '#2F5597', borderRadius: 6 },
+        { label: 'الربح ($)', data: summary.map(r => r.profitSum), backgroundColor: '#10b981', borderRadius: 6 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+  });
+}
+
+// ================= TAB 6: MONTHLY REPORT =================
+function renderMonthly(el) {
+  let yearSales = 0, yearNet = 0;
+  const rows = MONTHS_AR.map((mName, idx) => {
+    const mNum = idx + 1;
+    const prefix = `${selectedYear}-${String(mNum).padStart(2, '0')}`;
+    const orders = state.sales.filter(s => (s.date || '').startsWith(prefix));
+    let salesSum = 0, costSum = 0, grossSum = 0, earnedComm = 0;
+    orders.forEach(s => {
+      const c = computeSale(s);
+      salesSum += c.totalSales;
+      costSum += c.totalCost;
+      grossSum += c.profit;
+      if (s.status === 'تم التوصيل') earnedComm += Number(s.commission || 0);
+    });
+    const netProfit = grossSum - earnedComm;
+    yearSales += salesSum;
+    yearNet += netProfit;
+    return { mNum, mName, count: orders.length, salesSum, costSum, grossSum, earnedComm, netProfit };
+  });
+
+  el.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+      <div>
+        <h2 class="text-xl font-extrabold navy-text">التقرير الشهري</h2>
+        <p class="text-xs text-slate-500">تجميع تلقائي لكل شهر بناءً على تاريخ الطلب</p>
+      </div>
+      <div class="flex items-center gap-2 bg-white px-3 py-2 rounded-xl shadow-sm border border-slate-200">
+        <span class="text-xs font-bold text-slate-600">اختر السنة:</span>
+        <select onchange="selectedYear = Number(this.value); render();" class="font-extrabold navy-text bg-transparent outline-none cursor-pointer">
+          ${[2026, 2027, 2028].map(y => `<option value="${y}" ${selectedYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+      ${kpiCard(`إجمالي مبيعات سنة ${selectedYear}`, '$' + fmt(yearSales), 'fa-chart-column', 'text-blue-700', 'bg-blue-50')}
+      ${kpiCard(`صافي ربح سنة ${selectedYear} (بعد العمولات)`, '$' + fmt(yearNet), 'fa-sack-dollar', 'text-emerald-700', 'bg-emerald-50')}
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-5">
+      <h3 class="text-sm font-bold navy-text mb-3">المبيعات والتكلفة وصافي الربح الشهري (${selectedYear})</h3>
+      <div class="h-64"><canvas id="monthlyChart"></canvas></div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="navy-bg text-white text-xs">
+            <tr>
+              <th class="py-3 px-3">الشهر</th>
+              <th class="py-3 px-3 text-center">الطلبات</th>
+              <th class="py-3 px-3 text-center">المبيعات ($)</th>
+              <th class="py-3 px-3 text-center">التكلفة ($)</th>
+              <th class="py-3 px-3 text-center">إجمالي الربح ($)</th>
+              <th class="py-3 px-3 text-center">عمولات مستحقة ($)</th>
+              <th class="py-3 px-3 text-center">صافي الربح ($)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${rows.map(r => `
+              <tr class="${r.count > 0 ? 'bg-blue-50/30 font-semibold' : 'text-slate-500'} hover:bg-slate-50">
+                <td class="py-2.5 px-3 whitespace-nowrap">${r.mName}</td>
+                <td class="py-2.5 px-3 text-center">${fmtInt(r.count)}</td>
+                <td class="py-2.5 px-3 text-center text-blue-700">$${fmt(r.salesSum)}</td>
+                <td class="py-2.5 px-3 text-center">$${fmt(r.costSum)}</td>
+                <td class="py-2.5 px-3 text-center">$${fmt(r.grossSum)}</td>
+                <td class="py-2.5 px-3 text-center text-amber-700">$${fmt(r.earnedComm)}</td>
+                <td class="py-2.5 px-3 text-center font-extrabold ${r.netProfit >= 0 ? 'text-emerald-700' : 'text-red-600'}">$${fmt(r.netProfit)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  const ctx = document.getElementById('monthlyChart').getContext('2d');
+  activeChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: rows.map(r => r.mNum),
+      datasets: [
+        { label: 'المبيعات ($)', data: rows.map(r => r.salesSum), backgroundColor: '#2F5597', borderRadius: 4 },
+        { label: 'التكلفة ($)', data: rows.map(r => r.costSum), backgroundColor: '#94a3b8', borderRadius: 4 },
+        { label: 'صافي الربح ($)', data: rows.map(r => r.netProfit), backgroundColor: '#10b981', borderRadius: 4 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+  });
+}
+
+// ================= MODAL HELPERS =================
+function showModal(html) {
+  const ov = document.getElementById('modal-overlay');
+  document.getElementById('modal-box').innerHTML = html;
+  ov.classList.remove('hidden');
+  ov.classList.add('flex');
+}
+function closeModal() {
+  const ov = document.getElementById('modal-overlay');
+  ov.classList.add('hidden');
+  ov.classList.remove('flex');
+}
+document.getElementById('modal-overlay').addEventListener('click', (e) => {
+  if (e.target.id === 'modal-overlay') closeModal();
+});
+
+// ================= EXPORT CSV =================
+function exportCSV() {
+  const headers = ['التاريخ', 'اسم الصنف', 'الكمية', 'سعر التكلفة', 'سعر المبيع', 'إجمالي المبيع', 'الربح', 'حالة الطلب', 'اسم المسوقة', 'نسبة المسوقة', 'ملاحظات'];
+  const lines = [headers.join(',')];
+  state.sales.forEach(s => {
+    const c = computeSale(s);
+    lines.push([s.date, `"${s.itemName}"`, s.qty, c.cost, c.price, c.totalSales, c.profit, `"${s.status}"`, `"${s.marketer || ''}"`, s.commission || 0, `"${(s.notes || '').replace(/"/g, '""')}"`].join(','));
+  });
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `sales_export_${new Date().toISOString().split('T')[0]}.csv`;
+  link.click();
+  showToast('تم تصدير ملف CSV بنجاح');
+}
+
+// Initialize
+render();
+</script>
+</body>
+</html>
